@@ -1,43 +1,22 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { generateRentalCars } from '../services/carApi';
-
-const fallbackImg = 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?w=400';
+import React, { useMemo, useState } from 'react';
+import CarCard from '../components/CarCard';
+import Loading from '../components/Loading';
+import ErrorAlert from '../components/ErrorAlert';
+import { useCars } from '../hooks/useCars';
 
 function CarList() {
-  const [cars, setCars] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { cars, loading, error } = useCars();
   const [filter, setFilter] = useState('');
-  const [error, setError] = useState(null);
 
-  useEffect(() => {
-    const fetchCars = async () => {
-      try {
-        setLoading(true);
-        const carData = await generateRentalCars();
-        setCars(carData);
-      } catch (err) {
-        setError('Failed to load cars. Please try again later.');
-        console.error('Error fetching cars:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchCars();
-  }, []);
-
-  const filteredCars = filter ? cars.filter(car => car.type === filter) : cars;
+  const filteredCars = useMemo(
+    () => (filter ? cars.filter(car => car.type === filter) : cars),
+    [cars, filter]
+  );
 
   if (loading) {
     return (
       <div className="container py-5">
-        <div className="text-center">
-          <div className="spinner-border text-primary" role="status">
-            <span className="visually-hidden">Loading...</span>
-          </div>
-          <p className="mt-3">Loading cars...</p>
-        </div>
+        <Loading message="Loading cars..." />
       </div>
     );
   }
@@ -45,9 +24,7 @@ function CarList() {
   if (error) {
     return (
       <div className="container py-5">
-        <div className="alert alert-danger text-center" role="alert">
-          {error}
-        </div>
+        <ErrorAlert message="Failed to load cars. Please try again later." />
       </div>
     );
   }
@@ -67,21 +44,7 @@ function CarList() {
       <div className="row">
         {filteredCars.map(car => (
           <div className="col-md-4 mb-4" key={car.id}>
-            <div className="card h-100 shadow-sm">
-              <img 
-                src={car.image} 
-                className="card-img-top" 
-                alt={car.name} 
-                onError={e => { e.target.onerror = null; e.target.src = fallbackImg; }}
-                style={{objectFit: 'cover', maxHeight: '220px'}}
-              />
-              <div className="card-body">
-                <h5 className="card-title">{car.name}</h5>
-                <p className="card-text">{car.type} | {car.fuel}</p>
-                <p className="card-text fw-bold">₹{car.price}/day</p>
-                <Link to={`/cars/${car.id}`} className="btn btn-primary w-100">View Details</Link>
-              </div>
-            </div>
+            <CarCard car={car} />
           </div>
         ))}
         {filteredCars.length === 0 && <div className="col-12 text-center py-5"><h5>No cars found for this type.</h5></div>}

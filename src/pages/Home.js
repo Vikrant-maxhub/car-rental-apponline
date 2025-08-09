@@ -1,25 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
-import { generateRentalCars } from '../services/carApi';
+import { useFeaturedCars } from '../hooks/useCars';
+import CarCard from '../components/CarCard';
+import Loading from '../components/Loading';
 
 function Home() {
-  const [featuredCars, setFeaturedCars] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchFeaturedCars = async () => {
-      try {
-        const cars = await generateRentalCars();
-        setFeaturedCars(cars.slice(0, 3)); // Show first 3 cars as featured
-      } catch (error) {
-        console.error('Error fetching featured cars:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchFeaturedCars();
-  }, []);
+  const { featuredCars, loading } = useFeaturedCars(3);
 
   return (
     <div>
@@ -88,32 +74,11 @@ function Home() {
         <h2 className="section-title">Featured Cars</h2>
         <div className="row">
           {loading ? (
-            <div className="col-12 text-center">
-              <div className="spinner-border text-primary" role="status">
-                <span className="visually-hidden">Loading...</span>
-              </div>
-              <p className="mt-3">Loading featured cars...</p>
-            </div>
+            <div className="col-12"><Loading message="Loading featured cars..." /></div>
           ) : (
             featuredCars.map(car => (
               <div className="col-md-4 mb-4" key={car.id}>
-                <div className="card shadow-sm h-100">
-                  <img 
-                    src={car.image} 
-                    className="card-img-top" 
-                    alt={car.name}
-                    style={{ height: '200px', objectFit: 'cover' }}
-                    onError={e => {
-                      e.target.onerror = null;
-                      e.target.src = 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?w=400';
-                    }}
-                  />
-                  <div className="card-body">
-                    <h5 className="card-title">{car.name}</h5>
-                    <p className="card-text">{car.type} | {car.fuel} | ₹{car.price}/day</p>
-                    <Link to={`/cars/${car.id}`} className="btn btn-primary btn-sm">View Details</Link>
-                  </div>
-                </div>
+                <CarCard car={car} />
               </div>
             ))
           )}
