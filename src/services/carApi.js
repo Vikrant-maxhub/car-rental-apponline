@@ -72,33 +72,36 @@ export const getCarImage = async (carName, category = 'car') => {
 export const generateRentalCars = async () => {
   try {
     const makes = await fetchCarMakes();
-    const cars = [];
-    let carId = 1;
+    let carId = 1; // closure variable to increment IDs
 
-    for (const make of makes) {
-      const models = await fetchCarModels(make.Make_ID);
-      
-      for (const model of models) {
-        const category = getRandomCategory();
-        const carName = `${make.Make_Name} ${model.Model_Name}`;
-        
-        // Get image from Unsplash
-        const image = await getCarImage(carName, category);
-        
-        cars.push({
-          id: carId++,
-          name: carName,
-          type: category,
-          fuel: CAR_CATEGORIES[category].fuel,
-          price: CAR_CATEGORIES[category].price + Math.floor(Math.random() * 1000),
-          image: image || getFallbackImage(category),
-          specs: `${getRandomTransmission()}, ${getRandomSeats()} Seater`
-        });
-        
-        if (cars.length >= 15) break; // Limit to 15 cars
-      }
-      if (cars.length >= 15) break;
-    }
+    // Fetch models and build car objects in parallel using functional constructs
+    const carsNested = await Promise.all(
+      makes.map(async (make) => {
+        const models = await fetchCarModels(make.Make_ID);
+
+        return Promise.all(
+          models.map(async (model) => {
+            const category = getRandomCategory();
+            const carName = `${make.Make_Name} ${model.Model_Name}`;
+
+            const image = await getCarImage(carName, category);
+
+            return {
+              id: carId++,
+              name: carName,
+              type: category,
+              fuel: CAR_CATEGORIES[category].fuel,
+              price: CAR_CATEGORIES[category].price + Math.floor(Math.random() * 1000),
+              image: image || getFallbackImage(category),
+              specs: `${getRandomTransmission()}, ${getRandomSeats()} Seater`,
+            };
+          })
+        );
+      })
+    );
+
+    // Flatten nested array and limit to 15 cars
+    const cars = carsNested.flat().slice(0, 15);
 
     return cars;
   } catch (error) {
