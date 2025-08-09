@@ -1,56 +1,27 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { generateRentalCars } from '../services/carApi';
+import { useCarById } from '../hooks/useCars';
+import Loading from '../components/Loading';
+import ImageWithFallback from '../components/ImageWithFallback';
 
 function CarDetail() {
   const { id } = useParams();
-  const [car, setCar] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const { car, loading, error } = useCarById(id);
 
-  useEffect(() => {
-    const fetchCarDetails = async () => {
-      try {
-        setLoading(true);
-        const cars = await generateRentalCars();
-        const foundCar = cars.find(c => c.id === parseInt(id));
-        
-        if (foundCar) {
-          // Generate additional images for the car
-          const additionalImages = [
-            foundCar.image,
-            `https://images.unsplash.com/photo-1544636331-e26879cd4d9b?w=400&q=${foundCar.name}`,
-            `https://images.unsplash.com/photo-1552519507-da3b142c6e3d?w=400&q=${foundCar.name}`,
-            `https://images.unsplash.com/photo-1563720223186-9665c5c1c0f0?w=400&q=${foundCar.name}`
-          ];
-          
-          setCar({
-            ...foundCar,
-            images: additionalImages
-          });
-        } else {
-          setError('Car not found');
-        }
-      } catch (err) {
-        setError('Failed to load car details');
-        console.error('Error fetching car details:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchCarDetails();
-  }, [id]);
+  const images = useMemo(() => {
+    if (!car) return [];
+    return [
+      car.image,
+      `https://images.unsplash.com/photo-1544636331-e26879cd4d9b?w=400&q=${encodeURIComponent(car.name)}`,
+      `https://images.unsplash.com/photo-1552519507-da3b142c6e3d?w=400&q=${encodeURIComponent(car.name)}`,
+      `https://images.unsplash.com/photo-1563720223186-9665c5c1c0f0?w=400&q=${encodeURIComponent(car.name)}`
+    ];
+  }, [car]);
 
   if (loading) {
     return (
       <div className="container py-5">
-        <div className="text-center">
-          <div className="spinner-border text-primary" role="status">
-            <span className="visually-hidden">Loading...</span>
-          </div>
-          <p className="mt-3">Loading car details...</p>
-        </div>
+        <Loading message="Loading car details..." />
       </div>
     );
   }
@@ -74,30 +45,27 @@ function CarDetail() {
         <div className="col-lg-8">
           <div id="carImageCarousel" className="carousel slide mb-4" data-bs-ride="carousel">
             <div className="carousel-indicators">
-              {car.images.map((image, index) => (
+              {images.map((_, index) => (
                 <button
                   key={index}
                   type="button"
                   data-bs-target="#carImageCarousel"
                   data-bs-slide-to={index}
-                  className={index === 0 ? "active" : ""}
-                  aria-current={index === 0 ? "true" : "false"}
+                  className={index === 0 ? 'active' : ''}
+                  aria-current={index === 0 ? 'true' : 'false'}
                   aria-label={`Slide ${index + 1}`}
                 ></button>
               ))}
             </div>
             <div className="carousel-inner">
-              {car.images.map((image, index) => (
+              {images.map((image, index) => (
                 <div key={index} className={`carousel-item ${index === 0 ? 'active' : ''}`}>
-                  <img
+                  <ImageWithFallback
                     src={image}
-                    className="d-block w-100 rounded"
+                    fallback={'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?w=400'}
                     alt={`${car.name} - Image ${index + 1}`}
+                    className="d-block w-100 rounded"
                     style={{ height: '400px', objectFit: 'cover' }}
-                    onError={e => {
-                      e.target.onerror = null;
-                      e.target.src = 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?w=400';
-                    }}
                   />
                 </div>
               ))}
@@ -130,7 +98,12 @@ function CarDetail() {
                 </ul>
               </div>
               <div className="d-grid gap-2">
-                <a href="https://wa.me/7629952337?text=I'm interested in renting the {car.name}" className="btn btn-success btn-lg" target="_blank" rel="noopener noreferrer">
+                <a
+                  href={`https://wa.me/7629952337?text=${encodeURIComponent(`I'm interested in renting the ${car.name}`)}`}
+                  className="btn btn-success btn-lg"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   <i className="bi bi-whatsapp me-2"></i>Book on WhatsApp
                 </a>
                 <Link to="/cars" className="btn btn-outline-primary">Back to Cars</Link>

@@ -23,6 +23,29 @@ const CAR_CATEGORIES = {
   'Electric': { price: 4000, fuel: 'Electric' }
 };
 
+// Functional utilities
+const hashString = (input) => {
+  let hash = 0;
+  for (let i = 0; i < input.length; i += 1) {
+    hash = (hash << 5) - hash + input.charCodeAt(i);
+    hash |= 0; // Convert to 32-bit int
+  }
+  return Math.abs(hash);
+};
+
+const deterministicChoice = (seed, options) => {
+  const idx = hashString(seed) % options.length;
+  return options[idx];
+};
+
+const getCategoryForName = (name) => {
+  const categories = Object.keys(CAR_CATEGORIES);
+  return deterministicChoice(name, categories);
+};
+
+const getDeterministicTransmission = (name) => (hashString(name) % 2 === 0 ? 'Automatic' : 'Manual');
+const getDeterministicSeats = (name) => ((hashString(name) % 10) > 6 ? '7' : '5');
+
 // Fetch car makes from NHTSA API
 export const fetchCarMakes = async () => {
   try {
@@ -61,44 +84,49 @@ export const getCarImage = async (carName, category = 'car') => {
       }
     );
     const data = await response.json();
-    return data.results[0]?.urls?.regular || null;
+    return data.results?.[0]?.urls?.regular || null;
   } catch (error) {
     console.error('Error fetching car image:', error);
     return null;
   }
 };
 
-// Generate rental car data
+// Generate rental car data (deterministic and functional)
 export const generateRentalCars = async () => {
   try {
     const makes = await fetchCarMakes();
-    const cars = [];
-    let carId = 1;
+    const limitedMakes = makes.slice(0, 10);
 
-    for (const make of makes) {
-      const models = await fetchCarModels(make.Make_ID);
-      
-      for (const model of models) {
-        const category = getRandomCategory();
-        const carName = `${make.Make_Name} ${model.Model_Name}`;
-        
-        // Get image from Unsplash
-        const image = await getCarImage(carName, category);
-        
-        cars.push({
-          id: carId++,
-          name: carName,
-          type: category,
-          fuel: CAR_CATEGORIES[category].fuel,
-          price: CAR_CATEGORIES[category].price + Math.floor(Math.random() * 1000),
-          image: image || getFallbackImage(category),
-          specs: `${getRandomTransmission()}, ${getRandomSeats()} Seater`
-        });
-        
-        if (cars.length >= 15) break; // Limit to 15 cars
-      }
-      if (cars.length >= 15) break;
-    }
+    const modelsPerMakeNested = await Promise.all(
+      limitedMakes.map(async (make) => {
+        const models = await fetchCarModels(make.Make_ID);
+        return models.slice(0, 5).map(model => ({ makeName: make.Make_Name, modelName: model.Model_Name }));
+      })
+    );
+
+    const carNames = modelsPerMakeNested
+      .flat()
+      .map(({ makeName, modelName }) => `${makeName} ${modelName}`)
+      .slice(0, 15);
+
+    const images = await Promise.all(
+      carNames.map(name => getCarImage(name, getCategoryForName(name)))
+    );
+
+    const cars = carNames.map((carName, index) => {
+      const category = getCategoryForName(carName);
+      const base = CAR_CATEGORIES[category];
+      const priceBump = hashString(carName) % 1000;
+      return {
+        id: index + 1,
+        name: carName,
+        type: category,
+        fuel: base.fuel,
+        price: base.price + priceBump,
+        image: images[index] || getFallbackImage(category),
+        specs: `${getDeterministicTransmission(carName)}, ${getDeterministicSeats(carName)} Seater`
+      };
+    });
 
     return cars;
   } catch (error) {
@@ -107,20 +135,15 @@ export const generateRentalCars = async () => {
   }
 };
 
+let carsPromise = null;
+export const getCarsCached = () => {
+  if (!carsPromise) {
+    carsPromise = generateRentalCars();
+  }
+  return carsPromise;
+};
+
 // Helper functions
-const getRandomCategory = () => {
-  const categories = Object.keys(CAR_CATEGORIES);
-  return categories[Math.floor(Math.random() * categories.length)];
-};
-
-const getRandomTransmission = () => {
-  return Math.random() > 0.5 ? 'Automatic' : 'Manual';
-};
-
-const getRandomSeats = () => {
-  return Math.random() > 0.7 ? '7' : '5';
-};
-
 const getFallbackImage = (category) => {
   const fallbackImages = {
     'Compact': 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?w=400',
