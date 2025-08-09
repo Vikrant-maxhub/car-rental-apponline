@@ -1,5 +1,5 @@
 // Car API service using NHTSA Vehicle API and Unsplash for images
-const UNSPLASH_ACCESS_KEY = 'YOUR_UNSPLASH_ACCESS_KEY'; // You'll need to get this from https://unsplash.com/developers
+const UNSPLASH_ACCESS_KEY = process.env.REACT_APP_UNSPLASH_ACCESS_KEY || ''; // You'll need to get this from https://unsplash.com/developers
 
 // NHTSA API base URL
 const NHTSA_BASE_URL = 'https://vpic.nhtsa.dot.gov/api';
@@ -72,35 +72,33 @@ export const getCarImage = async (carName, category = 'car') => {
 export const generateRentalCars = async () => {
   try {
     const makes = await fetchCarMakes();
-    const cars = [];
-    let carId = 1;
 
-    for (const make of makes) {
-      const models = await fetchCarModels(make.Make_ID);
-      
-      for (const model of models) {
-        const category = getRandomCategory();
-        const carName = `${make.Make_Name} ${model.Model_Name}`;
-        
-        // Get image from Unsplash
-        const image = await getCarImage(carName, category);
-        
-        cars.push({
-          id: carId++,
-          name: carName,
-          type: category,
-          fuel: CAR_CATEGORIES[category].fuel,
-          price: CAR_CATEGORIES[category].price + Math.floor(Math.random() * 1000),
-          image: image || getFallbackImage(category),
-          specs: `${getRandomTransmission()}, ${getRandomSeats()} Seater`
-        });
-        
-        if (cars.length >= 15) break; // Limit to 15 cars
-      }
-      if (cars.length >= 15) break;
-    }
+    const carsByMake = await Promise.all(
+      makes.map(async (make) => {
+        const models = await fetchCarModels(make.Make_ID);
+        const modelCars = await Promise.all(
+          models.slice(0, 5).map(async (model) => {
+            const category = getRandomCategory();
+            const carName = `${make.Make_Name} ${model.Model_Name}`;
+            const image = await getCarImage(carName, category);
 
-    return cars;
+            return {
+              id: null, // to be assigned after flattening
+              name: carName,
+              type: category,
+              fuel: CAR_CATEGORIES[category].fuel,
+              price: CAR_CATEGORIES[category].price + Math.floor(Math.random() * 1000),
+              image: image || getFallbackImage(category),
+              specs: `${getRandomTransmission()}, ${getRandomSeats()} Seater`,
+            };
+          })
+        );
+        return modelCars;
+      })
+    );
+
+    const flatCars = carsByMake.flat().slice(0, 15).map((car, index) => ({ ...car, id: index + 1 }));
+    return flatCars;
   } catch (error) {
     console.error('Error generating rental cars:', error);
     return getFallbackCars();

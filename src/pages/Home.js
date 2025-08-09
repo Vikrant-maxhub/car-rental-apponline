@@ -1,25 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
-import { generateRentalCars } from '../services/carApi';
+import { useCars } from '../context/CarsContext';
+import CarCard from '../components/CarCard';
 
 function Home() {
-  const [featuredCars, setFeaturedCars] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchFeaturedCars = async () => {
-      try {
-        const cars = await generateRentalCars();
-        setFeaturedCars(cars.slice(0, 3)); // Show first 3 cars as featured
-      } catch (error) {
-        console.error('Error fetching featured cars:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchFeaturedCars();
-  }, []);
+  const { cars, loading } = useCars();
+  const featuredCars = cars.slice(0, 3);
 
   return (
     <div>
@@ -97,23 +83,7 @@ function Home() {
           ) : (
             featuredCars.map(car => (
               <div className="col-md-4 mb-4" key={car.id}>
-                <div className="card shadow-sm h-100">
-                  <img 
-                    src={car.image} 
-                    className="card-img-top" 
-                    alt={car.name}
-                    style={{ height: '200px', objectFit: 'cover' }}
-                    onError={e => {
-                      e.target.onerror = null;
-                      e.target.src = 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?w=400';
-                    }}
-                  />
-                  <div className="card-body">
-                    <h5 className="card-title">{car.name}</h5>
-                    <p className="card-text">{car.type} | {car.fuel} | ₹{car.price}/day</p>
-                    <Link to={`/cars/${car.id}`} className="btn btn-primary btn-sm">View Details</Link>
-                  </div>
-                </div>
+                <CarCard car={car} />
               </div>
             ))
           )}

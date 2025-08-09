@@ -1,33 +1,56 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { generateRentalCars } from '../services/carApi';
+import React, { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useCars } from '../context/CarsContext';
+import CarCard from '../components/CarCard';
+import Filters from '../components/Filters';
+import useDebouncedValue from '../hooks/useDebouncedValue';
 
 const fallbackImg = 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?w=400';
 
 function CarList() {
-  const [cars, setCars] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('');
-  const [error, setError] = useState(null);
+  const { cars, loading, error } = useCars();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [filter, setFilter] = useState(searchParams.get('type') || '');
+  const [search, setSearch] = useState(searchParams.get('q') || '');
+  const [sort, setSort] = useState(searchParams.get('sort') || 'relevance');
+  const debouncedSearch = useDebouncedValue(search, 300);
 
-  useEffect(() => {
-    const fetchCars = async () => {
-      try {
-        setLoading(true);
-        const carData = await generateRentalCars();
-        setCars(carData);
-      } catch (err) {
-        setError('Failed to load cars. Please try again later.');
-        console.error('Error fetching cars:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
+  const filteredCars = useMemo(() => {
+    let result = cars;
+    if (filter) {
+      result = result.filter(car => car.type === filter);
+    }
+    if (debouncedSearch) {
+      const q = debouncedSearch.toLowerCase();
+      result = result.filter(car => car.name.toLowerCase().includes(q));
+    }
+    switch (sort) {
+      case 'priceAsc':
+        result = [...result].sort((a, b) => a.price - b.price);
+        break;
+      case 'priceDesc':
+        result = [...result].sort((a, b) => b.price - a.price);
+        break;
+      case 'nameAsc':
+        result = [...result].sort((a, b) => a.name.localeCompare(b.name));
+        break;
+      case 'nameDesc':
+        result = [...result].sort((a, b) => b.name.localeCompare(a.name));
+        break;
+      default:
+        break;
+    }
+    return result;
+  }, [cars, filter, debouncedSearch, sort]);
 
-    fetchCars();
-  }, []);
-
-  const filteredCars = filter ? cars.filter(car => car.type === filter) : cars;
+  // Sync URL
+  React.useEffect(() => {
+    const params = {};
+    if (filter) params.type = filter;
+    if (search) params.q = search;
+    if (sort && sort !== 'relevance') params.sort = sort;
+    setSearchParams(params);
+  }, [filter, search, sort, setSearchParams]);
 
   if (loading) {
     return (
@@ -55,36 +78,25 @@ function CarList() {
   return (
     <div className="container py-5">
       <h2 className="section-title">Available Cars for Rent</h2>
-      <div className="mb-4 d-flex align-items-center gap-2 flex-wrap">
-        <span className="fw-bold me-2">Filter by Type:</span>
-        <button className={`btn btn-sm ${filter === '' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setFilter('')}>All</button>
-        <button className={`btn btn-sm ${filter === 'Compact' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setFilter('Compact')}>Compact</button>
-        <button className={`btn btn-sm ${filter === 'Sedan' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setFilter('Sedan')}>Sedan</button>
-        <button className={`btn btn-sm ${filter === 'SUV' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setFilter('SUV')}>SUV</button>
-        <button className={`btn btn-sm ${filter === 'Luxury' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setFilter('Luxury')}>Luxury</button>
-        <button className={`btn btn-sm ${filter === 'Electric' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setFilter('Electric')}>Electric</button>
-      </div>
+      <Filters
+        type={filter}
+        onTypeChange={setFilter}
+        search={search}
+        onSearchChange={setSearch}
+        sort={sort}
+        onSortChange={setSort}
+      />
       <div className="row">
         {filteredCars.map(car => (
           <div className="col-md-4 mb-4" key={car.id}>
-            <div className="card h-100 shadow-sm">
-              <img 
-                src={car.image} 
-                className="card-img-top" 
-                alt={car.name} 
-                onError={e => { e.target.onerror = null; e.target.src = fallbackImg; }}
-                style={{objectFit: 'cover', maxHeight: '220px'}}
-              />
-              <div className="card-body">
-                <h5 className="card-title">{car.name}</h5>
-                <p className="card-text">{car.type} | {car.fuel}</p>
-                <p className="card-text fw-bold">₹{car.price}/day</p>
-                <Link to={`/cars/${car.id}`} className="btn btn-primary w-100">View Details</Link>
-              </div>
-            </div>
+            <CarCard car={car} />
           </div>
         ))}
-        {filteredCars.length === 0 && <div className="col-12 text-center py-5"><h5>No cars found for this type.</h5></div>}
+        {filteredCars.length === 0 && (
+          <div className="col-12 text-center py-5">
+            <h5>No cars match your filters.</h5>
+          </div>
+        )}
       </div>
     </div>
   );
