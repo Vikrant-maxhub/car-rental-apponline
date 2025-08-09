@@ -5,6 +5,8 @@ import App from './App';
 import reportWebVitals from './reportWebVitals';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import { BrowserRouter } from 'react-router-dom';
+import { CarsProvider } from './context/CarsContext';
+import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 // Add Bootstrap Icons CDN
@@ -16,7 +18,9 @@ document.head.appendChild(link);
 root.render(
   <React.StrictMode>
     <BrowserRouter>
-      <App />
+      <CarsProvider>
+        <App />
+      </CarsProvider>
     </BrowserRouter>
   </React.StrictMode>
 );

@@ -10,6 +10,7 @@ A modern car rental application built with React, featuring real car data from N
 - **Beautiful UI**: Modern design with blurred background effects and smooth animations
 - **Responsive Design**: Works perfectly on all devices
 - **WhatsApp Integration**: Direct booking through WhatsApp
+- **Functional Architecture**: Shared `CarsContext` fetches data once; `CarCard` and `Filters` are reusable components; client-side search/sort with debounced input
 
 ## Setup Instructions
 
@@ -18,19 +19,14 @@ A modern car rental application built with React, featuring real car data from N
 npm install
 ```
 
-### 2. Get Unsplash API Key
-To enable high-quality car images:
-
-1. Go to [Unsplash Developers](https://unsplash.com/developers)
-2. Create a free account
-3. Create a new application
-4. Copy your Access Key
-5. Open `src/services/carApi.js`
-6. Replace `YOUR_UNSPLASH_ACCESS_KEY` with your actual key:
-
-```javascript
-const UNSPLASH_ACCESS_KEY = 'your_actual_unsplash_access_key_here';
+### 2. Configure Environment Variables
+Copy `.env.example` to `.env` and set your Unsplash access key:
+```bash
+cp .env.example .env
+# then edit .env
+REACT_APP_UNSPLASH_ACCESS_KEY=your_actual_unsplash_access_key_here
 ```
+Create a free key at the Unsplash Developers portal.
 
 ### 3. Start the Application
 ```bash
@@ -51,7 +47,7 @@ The app will run on `http://localhost:3000`
 - **Base URL**: `https://api.unsplash.com`
 - **Free Tier**: 5000 requests per hour
 - **Features**: High-quality car images
-- **Authentication**: Client ID required
+- **Authentication**: Client ID required via `REACT_APP_UNSPLASH_ACCESS_KEY`
 
 ## Car Categories
 
@@ -84,7 +80,13 @@ If the APIs are unavailable, the app uses:
 src/
 ├── components/
 │   ├── Navbar.js
-│   └── Footer.js
+│   ├── Footer.js
+│   ├── CarCard.js
+│   └── Filters.js
+├── context/
+│   └── CarsContext.js
+├── hooks/
+│   └── useDebouncedValue.js
 ├── pages/
 │   ├── Home.js
 │   ├── CarList.js
@@ -104,7 +106,7 @@ Edit `CAR_CATEGORIES` in `src/services/carApi.js`:
 
 ```javascript
 const CAR_CATEGORIES = {
-  'NewCategory': { price: 4000, fuel: 'Petrol' },
+  NewCategory: { price: 4000, fuel: 'Petrol' },
   // ... existing categories
 };
 ```
@@ -118,7 +120,7 @@ Edit `src/App.css` to customize colors, animations, and layout.
 ## Troubleshooting
 
 ### Images Not Loading
-- Check your Unsplash API key
+- Check your Unsplash API key (.env)
 - Verify internet connection
 - Check browser console for errors
 
@@ -127,10 +129,10 @@ Edit `src/App.css` to customize colors, animations, and layout.
 - Check browser console for network errors
 - The app will use fallback data automatically
 
-### Performance Issues
-- Images are optimized with Unsplash's URL parameters
-- Lazy loading is implemented for better performance
-- Fallback images are cached locally
+### Performance
+- API calls for models and images are parallelized
+- Debounced client-side search
+- Images are optimized with Unsplash URL parameters
 
 ## License
 

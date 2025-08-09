@@ -1,48 +1,31 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { generateRentalCars } from '../services/carApi';
+import { useCars } from '../context/CarsContext';
 
 function CarDetail() {
   const { id } = useParams();
+  const { cars, loading: listLoading, error: listError } = useCars();
   const [car, setCar] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const fetchCarDetails = async () => {
-      try {
-        setLoading(true);
-        const cars = await generateRentalCars();
-        const foundCar = cars.find(c => c.id === parseInt(id));
-        
-        if (foundCar) {
-          // Generate additional images for the car
-          const additionalImages = [
-            foundCar.image,
-            `https://images.unsplash.com/photo-1544636331-e26879cd4d9b?w=400&q=${foundCar.name}`,
-            `https://images.unsplash.com/photo-1552519507-da3b142c6e3d?w=400&q=${foundCar.name}`,
-            `https://images.unsplash.com/photo-1563720223186-9665c5c1c0f0?w=400&q=${foundCar.name}`
-          ];
-          
-          setCar({
-            ...foundCar,
-            images: additionalImages
-          });
-        } else {
-          setError('Car not found');
-        }
-      } catch (err) {
-        setError('Failed to load car details');
-        console.error('Error fetching car details:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
+    if (listLoading) return;
+    const foundCar = cars.find(c => String(c.id) === String(id));
+    if (foundCar) {
+      const additionalImages = [
+        foundCar.image,
+        `https://images.unsplash.com/photo-1544636331-e26879cd4d9b?w=400&q=${foundCar.name}`,
+        `https://images.unsplash.com/photo-1552519507-da3b142c6e3d?w=400&q=${foundCar.name}`,
+        `https://images.unsplash.com/photo-1563720223186-9665c5c1c0f0?w=400&q=${foundCar.name}`
+      ];
+      setCar({ ...foundCar, images: additionalImages });
+      setError(null);
+    } else {
+      setError(listError || 'Car not found');
+    }
+  }, [cars, id, listError, listLoading]);
 
-    fetchCarDetails();
-  }, [id]);
-
-  if (loading) {
+  if (listLoading) {
     return (
       <div className="container py-5">
         <div className="text-center">
@@ -130,7 +113,7 @@ function CarDetail() {
                 </ul>
               </div>
               <div className="d-grid gap-2">
-                <a href="https://wa.me/7629952337?text=I'm interested in renting the {car.name}" className="btn btn-success btn-lg" target="_blank" rel="noopener noreferrer">
+                <a href={`https://wa.me/7629952337?text=${encodeURIComponent(`I'm interested in renting the ${car.name}`)}`} className="btn btn-success btn-lg" target="_blank" rel="noopener noreferrer">
                   <i className="bi bi-whatsapp me-2"></i>Book on WhatsApp
                 </a>
                 <Link to="/cars" className="btn btn-outline-primary">Back to Cars</Link>
